@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monitor · A7670SA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Oxanium:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:      #080b10;
+  --surface: #0d1219;
+  --card:    #111820;
+  --border:  #1a2535;
+  --border2: #243040;
+  --cyan:    #0ef;
+  --green:   #0fdb7e;
+  --amber:   #f5a623;
+  --red:     #f03e3e;
+  --text:    #b8cfe0;
+  --muted:   #3a5068;
+  --mono:    'DM Mono', monospace;
+  --head:    'Oxanium', sans-serif;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  min-height: 100vh;
+}
+
+/* scanline sutil */
+body::after {
+  content:'';
+  position:fixed; inset:0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.04) 2px,
+    rgba(0,0,0,0.04) 4px
+  );
+  pointer-events:none;
+  z-index:999;
+}
+
+/* ── HEADER ── */
+header {
+  display:flex; align-items:center; justify-content:space-between;
+  padding: 14px 28px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  position:sticky; top:0; z-index:100;
+}
+.brand { display:flex; align-items:center; gap:16px; }
+.brand-icon {
+  width:40px; height:40px;
+  border:1px solid var(--cyan);
+  display:grid; place-items:center;
+  position:relative;
+}
+.brand-icon::before {
+  content:'';
+  position:absolute; inset:3px;
+  border:1px solid rgba(0,238,255,0.2);
+}
+.brand-icon svg { width:18px; height:18px; fill:var(--cyan); }
+.brand-name {
+  font-family: var(--head);
+  font-size:15px; font-weight:800;
+  letter-spacing:3px; text-transform:uppercase;
+  color:#fff;
+}
+.brand-sub { font-size:10px; color:var(--muted); letter-spacing:2px; margin-top:2px; }
+
+.header-right { display:flex; align-items:center; gap:20px; }
+.last-seen { font-size:10px; color:var(--muted); letter-spacing:1px; }
+
+.badge {
+  display:flex; align-items:center; gap:8px;
+  padding:6px 16px;
+  border:1px solid var(--border2);
+  font-size:11px; letter-spacing:2px; text-transform:uppercase;
+  transition: all .3s;
+}
+.badge.online  { border-color:var(--green); color:var(--green); }
+.badge.offline { border-color:var(--red);   color:var(--red);   }
+.dot {
+  width:7px; height:7px; border-radius:50%; background:currentColor;
+  animation: blink 1.5s ease-in-out infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+/* ── TOOLBAR ── */
+.toolbar {
+  display:flex; align-items:center; gap:6px;
+  padding:10px 28px;
+  background:rgba(8,11,16,.8);
+  border-bottom:1px solid var(--border);
+}
+.toolbar-label { font-size:10px; color:var(--muted); letter-spacing:2px; margin-right:4px; }
+.rbtn {
+  background:transparent; border:1px solid var(--border2);
+  color:var(--muted); font-family:var(--mono); font-size:10px;
+  padding:4px 14px; cursor:pointer; letter-spacing:1px;
+  transition:.2s;
+}
+.rbtn:hover,.rbtn.active {
+  background:rgba(0,238,255,.08); border-color:var(--cyan); color:var(--cyan);
+}
+.chip-id {
+  margin-left:auto; font-size:10px; color:var(--muted); letter-spacing:1px;
+}
+.chip-id span { color:var(--cyan); }
+
+/* ── MAIN ── */
+main { padding:24px 28px; display:grid; gap:20px; max-width:1400px; margin:0 auto; }
+
+/* ── MÉTRICAS ── */
+.metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:14px; }
+
+.mcard {
+  background:var(--card);
+  border:1px solid var(--border);
+  padding:18px 20px;
+  position:relative; overflow:hidden;
+  animation: rise .5s both;
+}
+.mcard::after {
+  content:'';
+  position:absolute; top:0; left:0; right:0; height:1px;
+  background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  opacity:.4;
+}
+.mcard.green::after { background: linear-gradient(90deg, transparent, var(--green), transparent); }
+.mcard.amber::after { background: linear-gradient(90deg, transparent, var(--amber), transparent); }
+.mcard.red::after   { background: linear-gradient(90deg, transparent, var(--red),   transparent); }
+
+@keyframes rise { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:none} }
+
+.mcard-label { font-size:9px; color:var(--muted); letter-spacing:3px; text-transform:uppercase; margin-bottom:12px; }
+.mcard-val   { font-family:var(--head); font-size:30px; font-weight:800; color:#fff; line-height:1; }
+.mcard-unit  { font-family:var(--mono); font-size:12px; color:var(--muted); margin-left:3px; }
+.mcard-sub   { font-size:10px; color:var(--muted); margin-top:6px; letter-spacing:.5px; }
+
+/* barra de qualidade interna */
+.qual-bar-wrap { margin-top:10px; }
+.qual-bar-bg {
+  height:3px; background:var(--border2); border-radius:2px; overflow:hidden;
+}
+.qual-bar-fill {
+  height:100%; border-radius:2px;
+  transition: width .8s ease, background .4s;
+}
+
+/* ── GRÁFICOS ── */
+.charts-grid { display:grid; grid-template-columns:2fr 1fr; gap:20px; }
+@media(max-width:800px){ .charts-grid{grid-template-columns:1fr;} }
+
+.cpanel {
+  background:var(--card);
+  border:1px solid var(--border);
+  padding:20px 22px;
+  animation: rise .5s .1s both;
+}
+.cpanel-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+.cpanel-title {
+  font-size:10px; color:var(--cyan); letter-spacing:3px; text-transform:uppercase;
+}
+.cpanel-meta { font-size:9px; color:var(--muted); letter-spacing:1px; }
+.chart-wrap  { position:relative; height:200px; }
+
+/* ── GAUGE CIRCULAR ── */
+.gauge-outer {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  height:200px; gap:4px;
+}
+.gauge-svg { width:160px; height:90px; overflow:visible; }
+.gauge-number { font-family:var(--head); font-size:36px; font-weight:800; color:#fff; }
+.gauge-pct    { font-size:10px; color:var(--muted); letter-spacing:2px; }
+.gauge-tech   {
+  font-size:11px; letter-spacing:3px; text-transform:uppercase; margin-top:4px;
+  padding:3px 12px; border:1px solid var(--border2);
+}
+
+/* ── LINHA DO TEMPO / EVENTOS ── */
+.events-panel {
+  background:var(--card); border:1px solid var(--border);
+  padding:20px 22px; animation: rise .5s .2s both;
+}
+.events-title { font-size:10px; color:var(--cyan); letter-spacing:3px; text-transform:uppercase; margin-bottom:14px; }
+.elist { display:flex; flex-direction:column; gap:4px; max-height:240px; overflow-y:auto; }
+.elist::-webkit-scrollbar { width:3px; }
+.elist::-webkit-scrollbar-thumb { background:var(--border2); }
+
+.eitem {
+  display:grid; grid-template-columns:130px 80px 1fr;
+  gap:10px; align-items:center;
+  padding:7px 10px;
+  border-left:2px solid transparent;
+  font-size:11px;
+  background:rgba(255,255,255,.015);
+}
+.eitem.conexao    { border-color:var(--green); }
+.eitem.desconexao { border-color:var(--muted); }
+.eitem.alerta     { border-color:var(--amber); }
+.eitem.erro       { border-color:var(--red);   }
+.eitem.inicio     { border-color:var(--cyan);  }
+
+.ets  { font-size:9px; color:var(--muted); }
+.etipo{
+  font-size:9px; letter-spacing:1px; text-transform:uppercase;
+}
+.eitem.conexao .etipo    { color:var(--green); }
+.eitem.desconexao .etipo { color:var(--muted); }
+.eitem.alerta .etipo     { color:var(--amber); }
+.eitem.erro .etipo       { color:var(--red);   }
+.eitem.inicio .etipo     { color:var(--cyan);  }
+.edesc { color:var(--text); }
+
+/* ── FOOTER ── */
+footer {
+  text-align:center; padding:16px;
+  font-size:9px; color:var(--muted); letter-spacing:2px;
+  border-top:1px solid var(--border);
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinning { animation: spin .6s linear infinite; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-icon">
+      <svg viewBox="0 0 24 24"><path d="M1 6l5 3V5l5 3V5l5 3V5l7 4-7 4v-3l-5 3v-3l-5 3V9L1 12V6z"/></svg>
+    </div>
+    <div>
+      <div class="brand-name">Signal Monitor</div>
+      <div class="brand-sub">A7670SA · ESP32 · MQTT</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="last-seen" id="lastSeen">—</div>
+    <div class="badge offline" id="badge"><div class="dot"></div><span id="badgeText">OFFLINE</span></div>
+  </div>
+</header>
+
+<div class="toolbar">
+  <span class="toolbar-label">PERÍODO</span>
+  <button class="rbtn" onclick="setRange(1,this)">1H</button>
+  <button class="rbtn" onclick="setRange(6,this)">6H</button>
+  <button class="rbtn active" onclick="setRange(24,this)">24H</button>
+  <button class="rbtn" onclick="setRange(48,this)">48H</button>
+  <button class="rbtn" onclick="setRange(168,this)">7D</button>
+  <div class="chip-id">CHIP <span id="chipId">—</span></div>
+  <button class="rbtn refresh-btn" onclick="manualRefresh(this)" style="margin-left:8px;display:flex;align-items:center;gap:6px;border-color:var(--border2);color:var(--muted)">
+    <svg id="refreshIcon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+    ATUALIZAR
+  </button>
+</div>
+
+<main>
+
+  <!-- MÉTRICAS -->
+  <div class="metrics">
+    <div class="mcard" id="cardQual">
+      <div class="mcard-label">Qualidade do Sinal</div>
+      <div class="mcard-val" id="valQual">—<span class="mcard-unit">%</span></div>
+      <div class="mcard-sub" id="subQual">aguardando...</div>
+      <div class="qual-bar-wrap">
+        <div class="qual-bar-bg">
+          <div class="qual-bar-fill" id="qualBar" style="width:0%;background:var(--cyan)"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mcard" id="cardRSSI">
+      <div class="mcard-label">RSSI (dBm)</div>
+      <div class="mcard-val" id="valRSSI">—<span class="mcard-unit">dBm</span></div>
+      <div class="mcard-sub" id="subRSSI">aguardando...</div>
+    </div>
+
+    <div class="mcard" id="cardTech">
+      <div class="mcard-label">Tecnologia</div>
+      <div class="mcard-val" style="font-size:26px" id="valTech">—</div>
+      <div class="mcard-sub" id="subTech">rede atual</div>
+    </div>
+
+    <div class="mcard">
+      <div class="mcard-label">Mensagens</div>
+      <div class="mcard-val" id="valTotal">0</div>
+      <div class="mcard-sub" id="subUltima">nenhuma ainda</div>
+    </div>
+
+    <div class="mcard" id="cardQuedas">
+      <div class="mcard-label">Quedas</div>
+      <div class="mcard-val" id="valQuedas">—</div>
+      <div class="mcard-sub" id="subQuedas">no período</div>
+    </div>
+
+    <div class="mcard">
+      <div class="mcard-label">Uptime Módulo</div>
+      <div class="mcard-val" style="font-size:22px" id="valUptime">—</div>
+      <div class="mcard-sub">tempo ligado</div>
+    </div>
+  </div>
+
+  <!-- GRÁFICOS -->
+  <div class="charts-grid">
+
+    <!-- RSSI histórico -->
+    <div class="cpanel">
+      <div class="cpanel-header">
+        <div class="cpanel-title">RSSI · Histórico (dBm)</div>
+        <div class="cpanel-meta" id="metaRSSI">—</div>
+      </div>
+      <div class="chart-wrap"><canvas id="chartRSSI"></canvas></div>
+    </div>
+
+    <!-- Gauge qualidade -->
+    <div class="cpanel">
+      <div class="cpanel-header">
+        <div class="cpanel-title">Qualidade Atual</div>
+      </div>
+      <div class="gauge-outer">
+        <svg class="gauge-svg" viewBox="0 0 160 90">
+          <path d="M 15 85 A 65 65 0 0 1 145 85"
+                fill="none" stroke="#1a2535" stroke-width="14" stroke-linecap="round"/>
+          <path id="gaugeFill"
+                d="M 15 85 A 65 65 0 0 1 145 85"
+                fill="none" stroke="#0ef" stroke-width="14" stroke-linecap="round"
+                stroke-dasharray="204" stroke-dashoffset="204"
+                style="transition:stroke-dashoffset .9s ease,stroke .4s"/>
+          <text x="6"   y="100" font-size="8" fill="#3a5068" font-family="monospace">0</text>
+          <text x="74"  y="18"  font-size="8" fill="#3a5068" font-family="monospace">50</text>
+          <text x="148" y="100" font-size="8" fill="#3a5068" font-family="monospace">100</text>
+        </svg>
+        <div class="gauge-number" id="gaugeNum">—</div>
+        <div class="gauge-pct">SIGNAL QUALITY %</div>
+        <div class="gauge-tech" id="gaugeTech" style="color:var(--cyan)">—</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- GRÁFICO QUALIDADE (%) -->
+  <div class="cpanel">
+    <div class="cpanel-header">
+      <div class="cpanel-title">Qualidade do Sinal · Histórico (%)</div>
+      <div class="cpanel-meta" id="metaQual">—</div>
+    </div>
+    <div class="chart-wrap" style="height:160px"><canvas id="chartQual"></canvas></div>
+  </div>
+
+  <!-- EVENTOS -->
+  <div class="events-panel">
+    <div class="events-title">Log de Eventos</div>
+    <div class="elist" id="elist">
+      <div style="font-size:11px;color:var(--muted);padding:8px">carregando...</div>
+    </div>
+  </div>
+
+</main>
+
+<footer>MONITOR MQTT · DADOS SALVOS LOCALMENTE · ATUALIZAÇÃO A CADA 10S</footer>
+
+<script>
+// ── ESTADO ───────────────────────────────
+let rangeH = 24;
+let cRSSI, cQual;
+
+function setRange(h, btn) {
+  rangeH = h;
+  document.querySelectorAll('.rbtn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  loadHistorico();
+  loadEstatisticas();
+}
+
+// ── HELPERS ──────────────────────────────
+function qualCor(q) {
+  if (q === null) return 'var(--muted)';
+  if (q >= 70) return 'var(--green)';
+  if (q >= 40) return 'var(--cyan)';
+  if (q >= 20) return 'var(--amber)';
+  return 'var(--red)';
+}
+function qualLabel(q) {
+  if (q === null) return '—';
+  if (q >= 70) return 'excelente';
+  if (q >= 40) return 'boa';
+  if (q >= 20) return 'regular';
+  return 'fraca';
+}
+function rssiLabel(r) {
+  if (!r) return '—';
+  if (r >= -65) return 'excelente';
+  if (r >= -75) return 'boa';
+  if (r >= -85) return 'regular';
+  if (r >= -95) return 'fraca';
+  return 'muito fraca';
+}
+function fmtDT(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})
+       + ' ' + d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+}
+function fmtT(iso) {
+  return new Date(iso).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+}
+function fmtUptime(s) {
+  if (!s) return '—';
+  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60);
+  return `${h}h ${String(m).padStart(2,'0')}min`;
+}
+
+// ── GAUGE ────────────────────────────────
+function updateGauge(q, tech) {
+  const fill = document.getElementById('gaugeFill');
+  const arc  = 204;
+  const pct  = q !== null ? Math.min(q/100, 1) : 0;
+  fill.style.strokeDashoffset = arc - pct * arc;
+  fill.style.stroke = qualCor(q);
+  document.getElementById('gaugeNum').textContent   = q !== null ? q : '—';
+  document.getElementById('gaugeTech').textContent  = tech || '—';
+  document.getElementById('gaugeTech').style.color  = qualCor(q);
+  document.getElementById('gaugeTech').style.borderColor = qualCor(q);
+}
+
+// ── STATUS ───────────────────────────────
+async function loadStatus() {
+  try {
+    const d = await fetch('/api/status').then(r=>r.json());
+    const online = d.online;
+
+    const badge = document.getElementById('badge');
+    badge.className = 'badge ' + (online ? 'online' : 'offline');
+    document.getElementById('badgeText').textContent = online ? 'ONLINE' : 'OFFLINE';
+
+    document.getElementById('valTotal').textContent = d.total_mensagens;
+    if (d.ultima_mensagem)
+      document.getElementById('subUltima').textContent = 'última: ' + fmtDT(d.ultima_mensagem);
+
+    document.getElementById('lastSeen').textContent =
+      'atualizado ' + new Date().toLocaleTimeString('pt-BR');
+
+    const lr = d.ultima_leitura;
+    if (!lr || !Object.keys(lr).length) return;
+
+    const q    = lr.signal_quality ?? null;
+    const rssi = lr.signal_rssi    ?? null;
+    const tech = lr.net_tech       ?? '—';
+    const chip = lr.chip_id        ?? '—';
+
+    document.getElementById('chipId').textContent = chip;
+
+    // Qualidade
+    const cor = qualCor(q);
+    document.getElementById('valQual').innerHTML = (q??'—') + '<span class="mcard-unit">%</span>';
+    document.getElementById('subQual').textContent = qualLabel(q);
+    document.getElementById('qualBar').style.width      = (q??0) + '%';
+    document.getElementById('qualBar').style.background = cor;
+    document.getElementById('cardQual').className = 'mcard ' +
+      (q >= 70 ? 'green' : q >= 40 ? '' : q >= 20 ? 'amber' : 'red');
+
+    // RSSI
+    document.getElementById('valRSSI').innerHTML = (rssi??'—') + '<span class="mcard-unit">dBm</span>';
+    document.getElementById('subRSSI').textContent = rssiLabel(rssi);
+    document.getElementById('cardRSSI').className = 'mcard ' +
+      (rssi >= -75 ? 'green' : rssi >= -85 ? '' : rssi >= -95 ? 'amber' : 'red');
+
+    // Tech
+    document.getElementById('valTech').textContent = tech;
+    document.getElementById('cardTech').className  = 'mcard green';
+
+    // Uptime
+    document.getElementById('valUptime').textContent = fmtUptime(lr.uptime);
+
+    // Gauge
+    updateGauge(q, tech);
+
+  } catch(e) { console.error(e); }
+}
+
+// ── HISTÓRICO ────────────────────────────
+async function loadHistorico() {
+  try {
+    const data = await fetch(`/api/historico?horas=${rangeH}&limite=600`).then(r=>r.json());
+    if (!data.length) return;
+
+    const labels = data.map(d => fmtT(d.timestamp));
+    const rssiV  = data.map(d => d.signal_rssi);
+    const qualV  = data.map(d => d.signal_quality);
+
+    if (cRSSI) { cRSSI.data.labels=labels; cRSSI.data.datasets[0].data=rssiV; cRSSI.update('none'); }
+    if (cQual) { cQual.data.labels=labels; cQual.data.datasets[0].data=qualV; cQual.update('none'); }
+
+    // metas
+    const validR = rssiV.filter(v=>v!==null);
+    const validQ = qualV.filter(v=>v!==null);
+    if (validR.length)
+      document.getElementById('metaRSSI').textContent =
+        `min ${Math.min(...validR)} / max ${Math.max(...validR)} / med ${Math.round(validR.reduce((a,b)=>a+b)/validR.length)} dBm`;
+    if (validQ.length)
+      document.getElementById('metaQual').textContent =
+        `min ${Math.min(...validQ)}% / max ${Math.max(...validQ)}% / med ${Math.round(validQ.reduce((a,b)=>a+b)/validQ.length)}%`;
+
+  } catch(e) { console.error(e); }
+}
+
+// ── ESTATÍSTICAS ─────────────────────────
+async function loadEstatisticas() {
+  try {
+    const d = await fetch(`/api/estatisticas?horas=${rangeH}`).then(r=>r.json());
+    document.getElementById('valQuedas').textContent  = d.quedas_detectadas ?? '—';
+    document.getElementById('subQuedas').textContent  = `nas últimas ${rangeH}h`;
+    document.getElementById('cardQuedas').className   =
+      'mcard ' + (d.quedas_detectadas === 0 ? 'green' : d.quedas_detectadas <= 2 ? 'amber' : 'red');
+  } catch(e) { console.error(e); }
+}
+
+// ── EVENTOS ──────────────────────────────
+async function loadEventos() {
+  try {
+    const evs  = await fetch('/api/eventos?limite=30').then(r=>r.json());
+    const list = document.getElementById('elist');
+    if (!evs.length) { list.innerHTML='<div style="font-size:11px;color:var(--muted);padding:8px">nenhum evento</div>'; return; }
+    list.innerHTML = evs.map(e=>`
+      <div class="eitem ${e.tipo}">
+        <div class="ets">${fmtDT(e.timestamp)}</div>
+        <div class="etipo">${e.tipo}</div>
+        <div class="edesc">${e.descricao}</div>
+      </div>`).join('');
+  } catch(e) { console.error(e); }
+}
+
+// ── CHARTS ───────────────────────────────
+function initCharts() {
+  const base = {
+    responsive:true, maintainAspectRatio:false, animation:false,
+    interaction:{intersect:false,mode:'index'},
+    plugins:{
+      legend:{display:false},
+      tooltip:{
+        backgroundColor:'#0d1219', borderColor:'#1a2535', borderWidth:1,
+        titleColor:'#0ef', bodyColor:'#b8cfe0',
+        titleFont:{family:"'DM Mono'",size:11},
+        bodyFont:{family:"'DM Mono'",size:11},
+      }
+    },
+    scales:{
+      x:{
+        ticks:{color:'#3a5068',font:{family:"'DM Mono'",size:9},maxTicksLimit:10},
+        grid:{color:'rgba(26,37,53,.8)'}, border:{color:'#1a2535'}
+      },
+      y:{
+        ticks:{color:'#3a5068',font:{family:"'DM Mono'",size:10}},
+        grid:{color:'rgba(26,37,53,.8)'}, border:{color:'#1a2535'}
+      }
+    }
+  };
+
+  // RSSI
+  const ctxR = document.getElementById('chartRSSI').getContext('2d');
+  const gR   = ctxR.createLinearGradient(0,0,0,200);
+  gR.addColorStop(0,'rgba(0,238,255,.25)');
+  gR.addColorStop(1,'rgba(0,238,255,0)');
+
+  cRSSI = new Chart(ctxR, {
+    type:'line',
+    data:{ labels:[], datasets:[{
+      label:'RSSI (dBm)', data:[],
+      borderColor:'#0ef', backgroundColor:gR,
+      borderWidth:1.5, pointRadius:0, pointHoverRadius:4,
+      fill:true, tension:.3, spanGaps:false,
+    }]},
+    options:{
+      ...base,
+      scales:{
+        ...base.scales,
+        y:{
+          ...base.scales.y,
+          suggestedMin:-120, suggestedMax:-50,
+          ticks:{...base.scales.y.ticks, callback:v=>v+' dBm'}
+        }
+      }
+    }
+  });
+
+  // Plugin para linhas de referência
+  Chart.register({
+    id:'refLinesRSSI',
+    afterDraw(chart){
+      if(chart.canvas.id!=='chartRSSI') return;
+      const {ctx,scales:{y,x}} = chart;
+      [{val:-75,c:'rgba(15,219,126,.3)',l:'boa'},{val:-90,c:'rgba(245,166,35,.3)',l:'limite'}].forEach(l=>{
+        const yp=y.getPixelForValue(l.val);
+        ctx.save(); ctx.strokeStyle=l.c; ctx.setLineDash([5,4]); ctx.lineWidth=1;
+        ctx.beginPath(); ctx.moveTo(x.left,yp); ctx.lineTo(x.right,yp); ctx.stroke(); ctx.restore();
+      });
+    }
+  });
+
+  // Qualidade %
+  const ctxQ = document.getElementById('chartQual').getContext('2d');
+  const gQ   = ctxQ.createLinearGradient(0,0,0,160);
+  gQ.addColorStop(0,'rgba(15,219,126,.25)');
+  gQ.addColorStop(1,'rgba(15,219,126,0)');
+
+  cQual = new Chart(ctxQ, {
+    type:'line',
+    data:{ labels:[], datasets:[{
+      label:'Qualidade (%)', data:[],
+      borderColor:'#0fdb7e', backgroundColor:gQ,
+      borderWidth:1.5, pointRadius:0, pointHoverRadius:4,
+      fill:true, tension:.3, spanGaps:false,
+    }]},
+    options:{
+      ...base,
+      scales:{
+        ...base.scales,
+        y:{...base.scales.y, min:0, max:100, ticks:{...base.scales.y.ticks,callback:v=>v+'%'}}
+      }
+    }
+  });
+}
+
+// ── LOOP ─────────────────────────────────
+async function tick() {
+  await loadStatus();
+  await loadEventos();
+  await loadHistorico();   // atualiza gráfico a cada 10s automaticamente
+}
+async function tickSlow() {
+  await loadEstatisticas(); // estatísticas a cada 60s (menos crítico)
+}
+
+async function manualRefresh(btn) {
+  const icon = document.getElementById('refreshIcon');
+  icon.classList.add('spinning');
+  btn.disabled = true;
+  await tick();
+  await tickSlow();
+  icon.classList.remove('spinning');
+  btn.disabled = false;
+}
+
+initCharts();
+tick(); tickSlow();
+setInterval(tick,     10000);
+setInterval(tickSlow, 60000);
+</script>
+</body>
+</html>
